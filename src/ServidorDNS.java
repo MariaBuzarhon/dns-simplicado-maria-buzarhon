@@ -1,0 +1,107 @@
+import java.io.*;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.*;
+
+public class ServidorDNS {
+
+    private static final int PUERTO = 8888;
+
+    private HashMap<String, List<Registro>> registrosDNS = new HashMap<>();
+
+    public static void main(String[] args) {
+        ServidorDNS server = new ServidorDNS();
+        server.iniciar();
+    }
+
+    public void iniciar() {
+        cargarArchivo("src/Registros.txt");
+
+        try (ServerSocket serverSocket = new ServerSocket(PUERTO)) {
+            System.out.println("Esperando conexión...");
+
+            Socket socket = serverSocket.accept();
+            System.out.println("Se ha conectado un cliente.");
+
+            BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
+
+            String linea;
+
+            while ((linea = entrada.readLine()) != null) {
+
+                try {
+                    if (linea.equalsIgnoreCase("EXIT")) {
+                        salida.println("Cerrando conexión...¡Hasta pronto!");
+                        break;
+                    }
+                    if (linea.startsWith("LOOKUP")) {
+                        procesarLookup(linea, salida);
+                    } else {
+                        salida.println("400 Bad request");
+                    }
+
+                } catch (Exception e) {
+                    salida.println("500 Server error");
+                }
+            }
+            socket.close();
+
+        } catch (IOException e) {
+            System.out.println("Error en el servidor: " + e.getMessage());
+        }
+    }
+
+    private void cargarArchivo(String nombreArchivo) {
+
+        try (BufferedReader br = new BufferedReader(new FileReader(nombreArchivo))) {
+            String linea;
+
+            while ((linea = br.readLine()) != null) {
+                String[] partes = linea.split(" ");
+
+                if (partes.length != 3)
+                    continue;
+
+                String dominio = partes[0];
+                String tipo = partes[1];
+                String ip = partes[2];
+
+                Registro reg = new Registro(dominio, tipo, ip);
+                registrosDNS.putIfAbsent(dominio, new ArrayList<>());
+                registrosDNS.get(dominio).add(reg);
+            }
+
+            System.out.println("Archivo txt cargado correctamente.");
+
+        } catch (IOException e) {
+            System.out.println("Error al leer el archivo txt: " + e.getMessage());
+        }
+    }
+
+    private void procesarLookup(String linea, PrintWriter salida) {
+        String[] partes = linea.split(" ");
+
+        if (partes.length != 3) {
+            salida.println("400 Bad request");
+            return;
+        }
+
+        String tipo = partes[1];
+        String dominio = partes[2];
+
+        if (!registrosDNS.containsKey(dominio)) {
+            salida.println("404 Not Found");
+            return;
+        }
+
+        for (Registro r : registrosDNS.get(dominio)) {
+            if (r.getTipo().equalsIgnoreCase(tipo)) {
+                salida.println("200 " + r.getIp());
+                return;
+            }
+        }
+
+        salida.println("404 Not Found");
+    }
+}
