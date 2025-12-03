@@ -33,6 +33,19 @@ public class ClienteDNS {
                 if (linea.equalsIgnoreCase("EXIT"))
                     break;
 
+                if (linea.equalsIgnoreCase("LIST")) {
+
+                    String resp;
+                    while ((resp = entradaServidor.readLine()) != null) {
+                        System.out.println(resp);
+
+                        if (resp.startsWith("226")) {
+                            break;
+                        }
+                    }
+                    continue;
+                }
+
                 respuesta = entradaServidor.readLine();
 
                 if (respuesta == null) break;

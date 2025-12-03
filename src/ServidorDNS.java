@@ -37,7 +37,11 @@ public class ServidorDNS {
                     }
                     if (linea.startsWith("LOOKUP")) {
                         procesarLookup(linea, salida);
-                    } else {
+                    }
+                    else if (linea.equalsIgnoreCase("LIST")) {
+                        procesarList(salida);
+                    }
+                    else {
                         salida.println("400 Bad request");
                     }
 
@@ -45,6 +49,7 @@ public class ServidorDNS {
                     salida.println("500 Server error");
                 }
             }
+
             socket.close();
 
         } catch (IOException e) {
@@ -104,4 +109,18 @@ public class ServidorDNS {
 
         salida.println("404 Not Found");
     }
+
+    private void procesarList(PrintWriter salida) {
+
+        salida.println("150 Inicio listado");
+
+        for (String dominio : registrosDNS.keySet()) {
+            for (Registro r : registrosDNS.get(dominio)) {
+                salida.println(dominio + " " + r.getTipo() + " " + r.getIp());
+            }
+        }
+
+        salida.println("226 Fin listado");
+    }
 }
+
