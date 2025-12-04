@@ -18,3 +18,23 @@ amd.com A 23.52.17.132
 oracle.com A 141.146.8.66
 zoom.us A 170.114.52.2
 discord.com A 162.159.137.232
+openai.com MX 10 mail.openai.com
+microsoft.com MX 10 mail.microsoft.com
+apple.com MX 10 mail.apple.com
+github.com MX 10 mail.github.com
+amazon.com MX 10 mail.amazon.com
+mozilla.org MX 10 mail.mozilla.org
+python.org MX 10 mail.python.org
+ubuntu.com MX 10 mail.ubuntu.com
+stackoverflow.com MX 10 mail.stackoverflow.com
+wikipedia.org MX 10 mail.wikipedia.org
+tesla.com MX 10 mail.tesla.com
+netflix.com MX 10 mail.netflix.com
+spotify.com MX 10 mail.spotify.com
+cloudflare.com MX 10 mail.cloudflare.com
+bing.com MX 10 mail.bing.com
+intel.com MX 10 mail.intel.com
+amd.com MX 10 mail.amd.com
+oracle.com MX 10 mail.oracle.com
+zoom.us MX 10 mail.zoom.us
+discord.com MX 10 mail.discord.com

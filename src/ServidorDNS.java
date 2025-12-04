@@ -62,19 +62,31 @@ public class ServidorDNS {
         try (BufferedReader br = new BufferedReader(new FileReader(nombreArchivo))) {
             String linea;
 
+            //MX
             while ((linea = br.readLine()) != null) {
                 String[] partes = linea.split(" ");
 
-                if (partes.length != 3)
+                if (partes.length <3)
                     continue;
 
                 String dominio = partes[0];
                 String tipo = partes[1];
-                String ip = partes[2];
 
-                Registro reg = new Registro(dominio, tipo, ip);
-                registrosDNS.putIfAbsent(dominio, new ArrayList<>());
-                registrosDNS.get(dominio).add(reg);
+                Registro registro;
+
+                if(tipo.equalsIgnoreCase("MX")){
+
+                    if(partes.length != 4) continue;
+                    int prioridad = Integer.parseInt(partes[2]);
+                    String host = partes[3];
+                    registro = new Registro(dominio, tipo, host, prioridad);
+
+                //A, CNAME
+                } else {
+                    String valor = partes[2];
+                    registro = new Registro(dominio, tipo, valor);
+                }
+                registrosDNS.computeIfAbsent(dominio, n -> new ArrayList<>()).add(registro);
             }
 
             System.out.println("Archivo txt cargado correctamente.");
@@ -102,11 +114,14 @@ public class ServidorDNS {
 
         for (Registro r : registrosDNS.get(dominio)) {
             if (r.getTipo().equalsIgnoreCase(tipo)) {
-                salida.println("200 " + r.getIp());
+                if (r.getTipo().equalsIgnoreCase("MX")) {
+                    salida.println("200 " + r.getPrioridad() + " " + r.getValor());
+                } else {
+                    salida.println("200 " + r.getValor());
+                }
                 return;
             }
         }
-
         salida.println("404 Not Found");
     }
 
@@ -116,10 +131,13 @@ public class ServidorDNS {
 
         for (String dominio : registrosDNS.keySet()) {
             for (Registro r : registrosDNS.get(dominio)) {
-                salida.println(dominio + " " + r.getTipo() + " " + r.getIp());
+                if (r.getTipo().equalsIgnoreCase("MX")) {
+                    salida.println(dominio + " MX " + r.getPrioridad() + " " + r.getValor());
+                } else {
+                    salida.println(dominio + " " + r.getTipo() + " " + r.getValor());
+                }
             }
         }
-
         salida.println("226 Fin listado");
     }
 }
