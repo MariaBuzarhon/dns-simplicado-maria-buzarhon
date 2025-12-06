@@ -36,10 +36,13 @@ public class ServidorDNS {
                         break;
                     }
                     if (linea.startsWith("LOOKUP")) {
-                        procesarLookup(linea, salida);
+                        comandoLookUp(linea, salida);
                     }
                     else if (linea.equalsIgnoreCase("LIST")) {
-                        procesarList(salida);
+                        comandoList(salida);
+                    }
+                    else if (linea.toUpperCase().startsWith("REGISTER")) {
+                        comandoRegister(linea, salida);
                     }
                     else {
                         salida.println("400 Bad request");
@@ -96,7 +99,7 @@ public class ServidorDNS {
         }
     }
 
-    private void procesarLookup(String linea, PrintWriter salida) {
+    private void comandoLookUp(String linea, PrintWriter salida) {
         String[] partes = linea.split(" ");
 
         if (partes.length != 3) {
@@ -112,20 +115,31 @@ public class ServidorDNS {
             return;
         }
 
+        List<Registro> encontrados = new ArrayList<>();
         for (Registro r : registrosDNS.get(dominio)) {
             if (r.getTipo().equalsIgnoreCase(tipo)) {
-                if (r.getTipo().equalsIgnoreCase("MX")) {
-                    salida.println("200 " + r.getPrioridad() + " " + r.getValor());
-                } else {
-                    salida.println("200 " + r.getValor());
-                }
-                return;
+                encontrados.add(r);
             }
         }
-        salida.println("404 Not Found");
+
+        if (encontrados.isEmpty()) {
+            salida.println("404 Not Found");
+            return;
+        }
+
+        if (tipo.equalsIgnoreCase("MX")) {
+            encontrados.sort(Comparator.comparingInt(Registro::getPrioridad));
+            for (Registro r : encontrados) {
+                salida.println("200 " + r.getPrioridad() + " " + r.getValor());
+            }
+        } else {
+            for (Registro r : encontrados) {
+                salida.println("200 " + r.getValor());
+            }
+        }
     }
 
-    private void procesarList(PrintWriter salida) {
+    private void comandoList(PrintWriter salida) {
 
         salida.println("150 Inicio listado");
 
@@ -139,6 +153,52 @@ public class ServidorDNS {
             }
         }
         salida.println("226 Fin listado");
+    }
+
+    private void comandoRegister(String linea, PrintWriter salida) {
+        String[] partes = linea.split(" ");
+
+        if (partes.length < 4) {
+            salida.println("400 Bad request");
+            return;
+        }
+
+        String dominio = partes[1];
+        String tipo = partes[2];
+
+        Registro registro;
+
+        if(tipo.equalsIgnoreCase("MX")){
+            if (partes.length!=5){
+                salida.println("400 Bad request");
+                return;
+            }
+
+            int prioridad = Integer.parseInt(partes[3]);
+            String host = partes[4];
+
+            registro = new Registro(dominio, tipo, host, prioridad);
+        }  else {
+            String valor = partes[3];
+            registro = new Registro(dominio, tipo, valor);
+        }
+
+        registrosDNS.computeIfAbsent(dominio, n -> new ArrayList<>()).add(registro);
+
+        guardarNuevoRegistroEnArchivo(registro);
+
+        salida.println("200 Record added");
+    }
+
+    private void guardarNuevoRegistroEnArchivo(Registro r){
+        try(FileWriter fw = new FileWriter("src/Registros.txt", true)){
+            if(r.getTipo().equalsIgnoreCase("MX")){
+                fw.write(r.getDominio()+" "+r.getTipo()+" "+r.getPrioridad()+" "+r.getValor()+"\n");
+            } else {
+                fw.write(r.getDominio()+" "+r.getTipo()+" "+r.getValor()+"\n");
+            }}catch(IOException e){
+            e.printStackTrace();
+        }
     }
 }
 

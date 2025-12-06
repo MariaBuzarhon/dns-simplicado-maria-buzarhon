@@ -19,7 +19,7 @@ public class ClienteDNS {
             BufferedReader entradaServidor = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             PrintWriter salidaServidor = new PrintWriter(socket.getOutputStream(), true);
 
-            String linea, respuesta;
+            String linea;
 
             while (true) {
 
@@ -34,11 +34,9 @@ public class ClienteDNS {
                     break;
 
                 if (linea.equalsIgnoreCase("LIST")) {
-
                     String resp;
                     while ((resp = entradaServidor.readLine()) != null) {
                         System.out.println(resp);
-
                         if (resp.startsWith("226")) {
                             break;
                         }
@@ -46,10 +44,21 @@ public class ClienteDNS {
                     continue;
                 }
 
-                respuesta = entradaServidor.readLine();
+                if (linea.toUpperCase().startsWith("LOOKUP")) {
+                    String resp;
+                    while ((resp = entradaServidor.readLine()) != null) {
+                        if (resp.startsWith("200")) {
+                            System.out.println(resp);
+                        } else {
+                            System.out.println(resp);
+                            break;
+                        }
+                    }
+                    continue;
+                }
 
+                String respuesta = entradaServidor.readLine();
                 if (respuesta == null) break;
-
                 System.out.println(respuesta);
             }
 

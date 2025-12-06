@@ -38,3 +38,4 @@ amd.com MX 10 mail.amd.com
 oracle.com MX 10 mail.oracle.com
 zoom.us MX 10 mail.zoom.us
 discord.com MX 10 mail.discord.com
+wikipedia.org MX 20 mail.wiki.com
