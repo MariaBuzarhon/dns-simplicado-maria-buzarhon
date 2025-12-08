@@ -2,10 +2,29 @@ import java.io.*;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ServidorDNS {
 
     private static final int PUERTO = 8888;
+
+    private int clientesConectados = 0;
+
+    private synchronized void clienteConectado() {
+        clientesConectados++;
+        System.out.println("Clientes conectados: " + clientesConectados);
+    }
+
+    private synchronized void clienteDesconectado() {
+        if (clientesConectados > 0) {
+            clientesConectados--;
+        }
+        System.out.println("Clientes conectados: " + clientesConectados);
+    }
+
+    //Se podrán conectar como mucho 5 clientes a la vez
+    private ExecutorService pool = Executors.newFixedThreadPool(5);
 
     private HashMap<String, List<Registro>> registrosDNS = new HashMap<>();
 
@@ -18,13 +37,33 @@ public class ServidorDNS {
         cargarArchivo("src/Registros.txt");
 
         try (ServerSocket serverSocket = new ServerSocket(PUERTO)) {
-            System.out.println("Esperando conexión...");
+            System.out.println("Servidor DNS listo, esperando conexiones...");
 
-            Socket socket = serverSocket.accept();
-            System.out.println("Se ha conectado un cliente.");
+            while (true) {
+                Socket socket = serverSocket.accept();
+                System.out.println("Nuevo cliente conectado");
 
-            BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
+                pool.execute(() -> MenuDelCliente(socket));
+            }
+
+        } catch (IOException e) {
+            System.out.println("Error en servidor: " + e.getMessage());
+        }
+    }
+
+
+    private void MenuDelCliente(Socket socket) {
+
+        try (
+                BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                PrintWriter salida = new PrintWriter(socket.getOutputStream(), true)
+        ) {
+
+            salida.println("¿Cuál es tu nombre?");
+            String nombre = entrada.readLine();
+
+            System.out.println("Nuevo cliente: " + nombre);
+            clienteConectado();
 
             String linea;
 
@@ -35,6 +74,7 @@ public class ServidorDNS {
                         salida.println("Cerrando conexión...¡Hasta pronto!");
                         break;
                     }
+
                     if (linea.startsWith("LOOKUP")) {
                         comandoLookUp(linea, salida);
                     }
@@ -53,19 +93,24 @@ public class ServidorDNS {
                 }
             }
 
-            socket.close();
+            System.out.println("Cliente " + nombre + " desconectado.");
 
         } catch (IOException e) {
-            System.out.println("Error en el servidor: " + e.getMessage());
+            System.out.println("Cliente desconectado");
+        } catch (Exception e) {
+            System.out.println("Error atendiendo cliente: " + e.getMessage());
+        } finally {
+            clienteDesconectado();
+            try { socket.close(); } catch (Exception ignored) {}
         }
     }
+
 
     private void cargarArchivo(String nombreArchivo) {
 
         try (BufferedReader br = new BufferedReader(new FileReader(nombreArchivo))) {
             String linea;
 
-            //MX
             while ((linea = br.readLine()) != null) {
                 String[] partes = linea.split(" ");
 
@@ -84,7 +129,6 @@ public class ServidorDNS {
                     String host = partes[3];
                     registro = new Registro(dominio, tipo, host, prioridad);
 
-                //A, CNAME
                 } else {
                     String valor = partes[2];
                     registro = new Registro(dominio, tipo, valor);
@@ -101,7 +145,6 @@ public class ServidorDNS {
 
     private void comandoLookUp(String linea, PrintWriter salida) {
         String[] partes = linea.split(" ");
-
         if (partes.length != 3) {
             salida.println("400 Bad request");
             return;
@@ -116,9 +159,9 @@ public class ServidorDNS {
         }
 
         List<Registro> encontrados = new ArrayList<>();
-        for (Registro r : registrosDNS.get(dominio)) {
-            if (r.getTipo().equalsIgnoreCase(tipo)) {
-                encontrados.add(r);
+        for (Registro registro : registrosDNS.get(dominio)) {
+            if (registro.getTipo().equalsIgnoreCase(tipo)) {
+                encontrados.add(registro);
             }
         }
 
@@ -129,12 +172,12 @@ public class ServidorDNS {
 
         if (tipo.equalsIgnoreCase("MX")) {
             encontrados.sort(Comparator.comparingInt(Registro::getPrioridad));
-            for (Registro r : encontrados) {
-                salida.println("200 " + r.getPrioridad() + " " + r.getValor());
+            for (Registro registro : encontrados) {
+                salida.println("200 " + registro.getPrioridad() + " " + registro.getValor());
             }
         } else {
-            for (Registro r : encontrados) {
-                salida.println("200 " + r.getValor());
+            for (Registro registro : encontrados) {
+                salida.println("200 " + registro.getValor());
             }
         }
     }
@@ -144,11 +187,11 @@ public class ServidorDNS {
         salida.println("150 Inicio listado");
 
         for (String dominio : registrosDNS.keySet()) {
-            for (Registro r : registrosDNS.get(dominio)) {
-                if (r.getTipo().equalsIgnoreCase("MX")) {
-                    salida.println(dominio + " MX " + r.getPrioridad() + " " + r.getValor());
+            for (Registro registro : registrosDNS.get(dominio)) {
+                if (registro.getTipo().equalsIgnoreCase("MX")) {
+                    salida.println(dominio + " MX " + registro.getPrioridad() + " " + registro.getValor());
                 } else {
-                    salida.println(dominio + " " + r.getTipo() + " " + r.getValor());
+                    salida.println(dominio + " " + registro.getTipo() + " " + registro.getValor());
                 }
             }
         }
@@ -190,15 +233,14 @@ public class ServidorDNS {
         salida.println("200 Record added");
     }
 
-    private void guardarNuevoRegistroEnArchivo(Registro r){
+    private void guardarNuevoRegistroEnArchivo(Registro registro){
         try(FileWriter fw = new FileWriter("src/Registros.txt", true)){
-            if(r.getTipo().equalsIgnoreCase("MX")){
-                fw.write(r.getDominio()+" "+r.getTipo()+" "+r.getPrioridad()+" "+r.getValor()+"\n");
+            if(registro.getTipo().equalsIgnoreCase("MX")){
+                fw.write(registro.getDominio()+" "+registro.getTipo()+" "+registro.getPrioridad()+" "+registro.getValor()+"\n");
             } else {
-                fw.write(r.getDominio()+" "+r.getTipo()+" "+r.getValor()+"\n");
+                fw.write(registro.getDominio()+" "+registro.getTipo()+" "+registro.getValor()+"\n");
             }}catch(IOException e){
             e.printStackTrace();
         }
     }
 }
-

@@ -1,71 +1,62 @@
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.*;
 import java.net.Socket;
+import java.util.Scanner;
 
 public class ClienteDNS {
 
-    private static final String HOST = "localhost";
-    private static final int PUERTO = 8888;
-
     public static void main(String[] args) {
 
-        try (Socket socket = new Socket(HOST, PUERTO)) {
+        try (Socket socket = new Socket("localhost", 8888)) {
 
-            System.out.println("Conectado al servidor DNS.");
+            BufferedReader entrada = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            PrintWriter salida = new PrintWriter(socket.getOutputStream(), true);
 
-            BufferedReader teclado = new BufferedReader(new InputStreamReader(System.in));
-            BufferedReader entradaServidor = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            PrintWriter salidaServidor = new PrintWriter(socket.getOutputStream(), true);
+            Scanner sc = new Scanner(System.in);
 
-            String linea;
+            System.out.println(entrada.readLine());
+
+            String nombre = sc.nextLine();
+            salida.println(nombre);
 
             while (true) {
-
                 System.out.print("-> ");
-                linea = teclado.readLine();
+                String cmd = sc.nextLine();
+                salida.println(cmd);
 
-                if (linea == null) break;
-
-                salidaServidor.println(linea);
-
-                if (linea.equalsIgnoreCase("EXIT"))
+                if (cmd.equalsIgnoreCase("EXIT"))
                     break;
 
-                if (linea.equalsIgnoreCase("LIST")) {
-                    String resp;
-                    while ((resp = entradaServidor.readLine()) != null) {
-                        System.out.println(resp);
-                        if (resp.startsWith("226")) {
+                String respuesta;
+
+                if (cmd.equalsIgnoreCase("LIST")) {
+                    while ((respuesta = entrada.readLine()) != null) {
+                        System.out.println(respuesta);
+                        if (respuesta.startsWith("226")) break; // Fin de listado
+                    }
+                } else {
+                    //Para LOOKUP MX
+                    if (cmd.toUpperCase().startsWith("LOOKUP MX")) {
+                        while ((respuesta = entrada.readLine()) != null) {
+                            if (respuesta.startsWith("200")) {
+                                String[] partes = respuesta.split(" ", 3);
+                                System.out.println("   -> " + partes[1] + " → " + partes[2]);
+                            } else {
+                                System.out.println(respuesta);
+                            }
+                            if (!entrada.ready()) break;
+                        }
+                    } else {
+                        //Para otros comandos
+                        while ((respuesta = entrada.readLine()) != null) {
+                            System.out.println(respuesta);
                             break;
                         }
                     }
-                    continue;
                 }
-
-                if (linea.toUpperCase().startsWith("LOOKUP")) {
-                    String resp;
-                    while ((resp = entradaServidor.readLine()) != null) {
-                        if (resp.startsWith("200")) {
-                            System.out.println(resp);
-                        } else {
-                            System.out.println(resp);
-                            break;
-                        }
-                    }
-                    continue;
-                }
-
-                String respuesta = entradaServidor.readLine();
-                if (respuesta == null) break;
-                System.out.println(respuesta);
             }
 
-            System.out.println("Cliente desconectado. Hasta pronto");
-
-        } catch (IOException e) {
-            System.out.println("Se ha producido un error en el cliente: " + e.getMessage());
+        } catch (Exception e) {
+            System.out.println("Error cliente: " + e.getMessage());
         }
     }
 }
